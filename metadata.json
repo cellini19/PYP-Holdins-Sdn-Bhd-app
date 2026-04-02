@@ -1,0 +1,7 @@
+{
+  "name": "PYP Holdings App",
+  "description": "Mobile-first brick ordering and delivery management app for PYP Holdings Sdn Bhd in Brunei Darussalam.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

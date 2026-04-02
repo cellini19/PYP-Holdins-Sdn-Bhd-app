@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "location": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "companyName": { "type": "string" },
+        "projectName": { "type": "string" },
+        "role": { "type": "string", "enum": ["customer", "admin", "driver"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "fullName", "role"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Brick order information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "palletQty": { "type": "integer" },
+        "pieces": { "type": "integer" },
+        "totalAmount": { "type": "number" },
+        "deliveryAddress": { "type": "string" },
+        "deliveryLocation": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        },
+        "deliveryDate": { "type": "string", "format": "date" },
+        "notes": { "type": "string" },
+        "status": { 
+          "type": "string", 
+          "enum": ["Order Received", "Order Confirmed", "Preparing Order", "Ready for Delivery", "On Delivery", "Delivered", "Completed", "Delayed", "Cancelled"] 
+        },
+        "paymentMethod": { "type": "string", "enum": ["COD", "Bank Transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["Pending", "Paid", "Partially Paid", "Verification", "Cancelled"] },
+        "paymentReceiptUrl": { "type": "string" },
+        "proofOfDelivery": {
+          "type": "object",
+          "properties": {
+            "photoUrl": { "type": "string" },
+            "signatureUrl": { "type": "string" },
+            "timestamp": { "type": "string", "format": "date-time" },
+            "driverId": { "type": "string" },
+            "driverName": { "type": "string" },
+            "notes": { "type": "string" }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerId", "palletQty", "totalAmount", "deliveryAddress", "status", "paymentMethod", "paymentStatus"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Stock management",
+      "type": "object",
+      "properties": {
+        "totalPallets": { "type": "integer" },
+        "reservedPallets": { "type": "integer" },
+        "availablePallets": { "type": "integer" },
+        "lowStockThreshold": { "type": "integer" }
+      }
+    },
+    "LandingPageContent": {
+      "title": "LandingPageContent",
+      "description": "Content for the landing page",
+      "type": "object",
+      "properties": {
+        "hero": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "imageUrl": { "type": "string" }
+          }
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "icon": { "type": "string" },
+              "title": { "type": "string" },
+              "description": { "type": "string" }
+            }
+          }
+        },
+        "cta": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "subtitle": { "type": "string" }
+          }
+        }
+      }
+    },
+    "CompanyInfo": {
+      "title": "CompanyInfo",
+      "description": "Company contact and address information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "address": { "type": "string" },
+        "factoryOffice": { "type": "string" },
+        "contactPerson": { "type": "string" },
+        "contactPhone": { "type": "string" },
+        "whatsapp": { "type": "string" }
+      }
+    },
+    "PricingSettings": {
+      "title": "PricingSettings",
+      "description": "Pricing tiers for pallets",
+      "type": "object",
+      "properties": {
+        "tiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pallets": { "type": "integer" },
+              "pieces": { "type": "integer" },
+              "price": { "type": "number" }
+            }
+          }
+        }
+      }
+    },
+    "SecuritySettings": {
+      "title": "SecuritySettings",
+      "description": "Security configuration options",
+      "type": "object",
+      "properties": {
+        "twoFactorEnabled": { "type": "boolean" },
+        "sessionTimeout": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/orders/{orderId}": {
+      "schema": "Order",
+      "description": "Customer orders"
+    },
+    "/inventory/stock": {
+      "schema": "Inventory",
+      "description": "Global stock level"
+    },
+    "/settings/landingPage": {
+      "schema": "LandingPageContent",
+      "description": "Landing page content settings"
+    },
+    "/settings/company": {
+      "schema": "CompanyInfo",
+      "description": "Company information settings"
+    },
+    "/settings/pricing": {
+      "schema": "PricingSettings",
+      "description": "Pricing configuration"
+    },
+    "/settings/security": {
+      "schema": "SecuritySettings",
+      "description": "Security configuration"
+    }
+  }
+}
