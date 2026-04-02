@@ -17,7 +17,9 @@ import {
   ArrowLeft,
   AlertCircle,
   FileText,
-  MessageCircle
+  MessageCircle,
+  Store,
+  ExternalLink
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useSettings } from '../../context/SettingsContext';
@@ -119,7 +121,7 @@ export default function TrackOrder() {
         <div className="flex items-center space-x-4">
           <div className="bg-white px-6 py-3 rounded-2xl border border-gray-100 shadow-sm flex items-center">
             <span className="text-xs font-bold text-gray-400 uppercase tracking-widest mr-4">Order ID</span>
-            <span className="text-lg font-black text-gray-900">#{order.id.slice(-8).toUpperCase()}</span>
+            <span className="text-lg font-black text-gray-900">#{(order.id || '').slice(-8).toUpperCase()}</span>
           </div>
         </div>
       </div>
@@ -154,6 +156,13 @@ export default function TrackOrder() {
                     const isCompleted = index <= currentStepIndex;
                     const isCurrent = index === currentStepIndex;
                     
+                    let stepLabel: string = step;
+                    if (order.deliveryType === 'Pickup') {
+                      if (step === 'Ready for Delivery') stepLabel = 'Ready for Pickup';
+                      if (step === 'On Delivery') stepLabel = 'Awaiting Pickup';
+                      if (step === 'Delivered') stepLabel = 'Picked Up';
+                    }
+                    
                     return (
                       <div key={step} className="flex items-start group">
                         <div className={cn(
@@ -169,7 +178,7 @@ export default function TrackOrder() {
                             "font-black text-lg tracking-tight transition-colors duration-500",
                             isCurrent ? "text-orange-600" : isCompleted ? "text-gray-900" : "text-gray-400"
                           )}>
-                            {step}
+                            {stepLabel}
                           </h3>
                           {isCurrent && (
                             <motion.div 
@@ -178,7 +187,9 @@ export default function TrackOrder() {
                               className="mt-2 p-4 bg-orange-50 rounded-2xl border border-orange-100 inline-block"
                             >
                               <p className="text-xs font-bold text-orange-700">
-                                {isDelayed ? "Your order is experiencing a slight delay." : "Current Stage: We are processing your order."}
+                                {isDelayed ? "Your order is experiencing a slight delay." : 
+                                 order.deliveryType === 'Pickup' && step === 'Ready for Delivery' ? "Your order is ready! You can pick it up at our factory." :
+                                 "Current Stage: We are processing your order."}
                               </p>
                             </motion.div>
                           )}
@@ -194,16 +205,31 @@ export default function TrackOrder() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="bg-white p-10 rounded-[2.5rem] shadow-xl shadow-gray-100 border border-gray-50">
               <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-2xl flex items-center justify-center mb-6">
-                <MapPin className="w-6 h-6" />
+                {order.deliveryType === 'Pickup' ? <Store className="w-6 h-6" /> : <MapPin className="w-6 h-6" />}
               </div>
-              <h3 className="text-xl font-black text-gray-900 mb-4 tracking-tight">Shipping To</h3>
-              <p className="text-gray-500 text-sm leading-relaxed font-medium">{order.deliveryAddress}</p>
+              <h3 className="text-xl font-black text-gray-900 mb-4 tracking-tight">
+                {order.deliveryType === 'Pickup' ? 'Pickup Location' : 'Shipping To'}
+              </h3>
+              <p className="text-sm text-gray-500 leading-relaxed font-medium mb-4">{order.deliveryAddress}</p>
+              {order.deliveryType === 'Pickup' && order.deliveryLocation && (
+                <a 
+                  href={`https://www.google.com/maps/search/?api=1&query=${order.deliveryLocation.lat},${order.deliveryLocation.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center space-x-2 w-full bg-gray-50 text-gray-900 py-3 rounded-xl font-bold text-xs border border-gray-100 hover:bg-orange-600 hover:text-white hover:border-orange-600 transition-all"
+                >
+                  <ExternalLink className="w-4 h-4" />
+                  <span>View on Google Maps</span>
+                </a>
+              )}
             </div>
             <div className="bg-white p-10 rounded-[2.5rem] shadow-xl shadow-gray-100 border border-gray-50">
               <div className="w-12 h-12 bg-orange-50 text-orange-600 rounded-2xl flex items-center justify-center mb-6">
                 <Calendar className="w-6 h-6" />
               </div>
-              <h3 className="text-xl font-black text-gray-900 mb-4 tracking-tight">Delivery Date</h3>
+              <h3 className="text-xl font-black text-gray-900 mb-4 tracking-tight">
+                {order.deliveryType === 'Pickup' ? 'Pickup Date' : 'Delivery Date'}
+              </h3>
               <p className="text-gray-500 text-sm leading-relaxed font-medium">{formatDate(order.deliveryDate)}</p>
             </div>
           </div>
@@ -269,7 +295,7 @@ export default function TrackOrder() {
 
                         {order.paymentStatus === 'Pending' && (
                           <a 
-                            href={`https://wa.me/${bankSettings.paymentConfirmationWhatsapp}?text=Hi, I've just placed an order with ID: ${order.id.slice(-8).toUpperCase()}. Here is my proof of transfer.`}
+                            href={`https://wa.me/${bankSettings.paymentConfirmationWhatsapp}?text=Hi, I've just placed an order with ID: ${(order.id || '').slice(-8).toUpperCase()}. Here is my proof of transfer.`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center justify-center space-x-3 w-full bg-green-600 text-white py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-green-700 transition-all shadow-lg shadow-green-900/20"

@@ -270,9 +270,9 @@ export default function AdminDashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {orders.slice(0, 5).map((order) => (
+              {(orders || []).slice(0, 5).map((order) => (
                 <tr key={order.id} className="hover:bg-gray-50/50 transition-colors group">
-                  <td className="px-10 py-8 text-sm font-black text-gray-900 tracking-tight">#{order.id.slice(-6).toUpperCase()}</td>
+                  <td className="px-10 py-8 text-sm font-black text-gray-900 tracking-tight">#{(order.id || '').slice(-6).toUpperCase()}</td>
                   <td className="px-10 py-8">
                     <div className="text-sm font-black text-gray-900 tracking-tight">{order.customerName}</div>
                     <div className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Verified Customer</div>

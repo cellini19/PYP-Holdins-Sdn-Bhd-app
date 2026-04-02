@@ -30,6 +30,8 @@ export type OrderStatus =
 export type PaymentMethod = 'COD' | 'Bank Transfer';
 export type PaymentStatus = 'Pending' | 'Paid' | 'Partially Paid' | 'Verification' | 'Cancelled';
 
+export type DeliveryType = 'Delivery' | 'Pickup';
+
 export interface Order {
   id: string;
   customerId: string;
@@ -38,6 +40,7 @@ export interface Order {
   palletQty: number;
   pieces: number;
   totalAmount: number;
+  deliveryType: DeliveryType;
   deliveryAddress: string;
   deliveryLocation?: {
     lat: number;
@@ -98,10 +101,16 @@ export interface CompanyInfo {
   contactPerson: string;
   contactPhone: string;
   whatsapp: string;
+  factoryLocation?: {
+    lat: number;
+    lng: number;
+    address: string;
+  };
 }
 
 export interface PricingSettings {
-  tiers: PricingTier[];
+  deliveryTiers: PricingTier[];
+  pickupTiers: PricingTier[];
 }
 
 export interface SecuritySettings {

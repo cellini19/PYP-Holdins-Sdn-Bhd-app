@@ -24,7 +24,8 @@ import {
   User,
   ArrowRight,
   ExternalLink,
-  Download
+  Download,
+  Store
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -68,6 +69,17 @@ export default function AdminOrders() {
   const [statusFilter, setStatusFilter] = useState<string>('All');
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [confirmModal, setConfirmModal] = useState<{
+    show: boolean;
+    type: 'status' | 'payment';
+    newStatus: string;
+    orderId: string;
+  }>({
+    show: false,
+    type: 'status',
+    newStatus: '',
+    orderId: ''
+  });
 
   useEffect(() => {
     const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
@@ -115,6 +127,7 @@ export default function AdminOrders() {
       if (selectedOrder?.id === orderId) {
         setSelectedOrder(prev => prev ? { ...prev, status: newStatus } : null);
       }
+      setConfirmModal(prev => ({ ...prev, show: false }));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `orders/${orderId}`);
     } finally {
@@ -132,11 +145,32 @@ export default function AdminOrders() {
       if (selectedOrder?.id === orderId) {
         setSelectedOrder(prev => prev ? { ...prev, paymentStatus: newStatus } : null);
       }
+      setConfirmModal(prev => ({ ...prev, show: false }));
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `orders/${orderId}`);
     } finally {
       setIsUpdating(false);
     }
+  };
+
+  const triggerStatusUpdate = (orderId: string, newStatus: OrderStatus) => {
+    if (newStatus === selectedOrder?.status) return;
+    setConfirmModal({
+      show: true,
+      type: 'status',
+      newStatus,
+      orderId
+    });
+  };
+
+  const triggerPaymentUpdate = (orderId: string, newStatus: PaymentStatus) => {
+    if (newStatus === selectedOrder?.paymentStatus) return;
+    setConfirmModal({
+      show: true,
+      type: 'payment',
+      newStatus,
+      orderId
+    });
   };
 
   const filteredOrders = orders.filter(order => {
@@ -238,7 +272,7 @@ export default function AdminOrders() {
                             <Package className="w-4 h-4" />
                           </div>
                           <div>
-                            <div className="text-sm font-bold text-gray-900">#{order.id.slice(-6).toUpperCase()}</div>
+                            <div className="text-sm font-bold text-gray-900">#{(order.id || '').slice(-6).toUpperCase()}</div>
                             <div className="text-[10px] text-gray-400 font-medium flex items-center">
                               <Clock className="w-3 h-3 mr-1" />
                               {format(new Date(order.createdAt), 'MMM d, h:mm a')}
@@ -311,7 +345,7 @@ export default function AdminOrders() {
                     <div>
                       <div className="flex items-center space-x-2 mb-1">
                         <span className="px-2 py-0.5 bg-orange-100 text-orange-600 text-[10px] font-bold rounded-md uppercase tracking-wider">Order Details</span>
-                        <span className="text-sm font-bold text-gray-900">#{selectedOrder.id.toUpperCase()}</span>
+                        <span className="text-sm font-bold text-gray-900">#{(selectedOrder.id || '').toUpperCase()}</span>
                       </div>
                       <p className="text-xs text-gray-500">Placed on {format(new Date(selectedOrder.createdAt), 'MMMM d, yyyy at h:mm a')}</p>
                     </div>
@@ -359,7 +393,7 @@ export default function AdminOrders() {
                         <select
                           disabled={isUpdating}
                           value={selectedOrder.status}
-                          onChange={(e) => handleUpdateStatus(selectedOrder.id, e.target.value as OrderStatus)}
+                          onChange={(e) => triggerStatusUpdate(selectedOrder.id, e.target.value as OrderStatus)}
                           className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all disabled:opacity-50"
                         >
                           {STATUS_OPTIONS.map(status => (
@@ -375,7 +409,7 @@ export default function AdminOrders() {
                             <button
                               key={status}
                               disabled={isUpdating}
-                              onClick={() => handleUpdatePayment(selectedOrder.id, status as PaymentStatus)}
+                              onClick={() => triggerPaymentUpdate(selectedOrder.id, status as PaymentStatus)}
                               className={cn(
                                 "px-4 py-2 rounded-xl text-xs font-bold transition-all border disabled:opacity-50",
                                 selectedOrder.paymentStatus === status 
@@ -429,10 +463,16 @@ export default function AdminOrders() {
 
                       <div className="flex items-start group">
                         <div className="p-2 bg-gray-50 rounded-xl mr-3 group-hover:bg-orange-50 transition-colors">
-                          <MapPin className="w-4 h-4 text-gray-400 group-hover:text-orange-500" />
+                          {selectedOrder.deliveryType === 'Pickup' ? (
+                            <Store className="w-4 h-4 text-gray-400 group-hover:text-orange-500" />
+                          ) : (
+                            <MapPin className="w-4 h-4 text-gray-400 group-hover:text-orange-500" />
+                          )}
                         </div>
                         <div className="flex-grow">
-                          <div className="text-[10px] text-gray-400 font-bold uppercase">Delivery Address</div>
+                          <div className="text-[10px] text-gray-400 font-bold uppercase">
+                            {selectedOrder.deliveryType === 'Pickup' ? 'Pickup Location' : 'Delivery Address'}
+                          </div>
                           <div className="text-sm font-semibold text-gray-900 leading-relaxed">{selectedOrder.deliveryAddress}</div>
                           {selectedOrder.deliveryLocation && (
                             <a 
@@ -542,7 +582,9 @@ export default function AdminOrders() {
                       </div>
                       <div className="flex justify-between text-sm">
                         <span className="text-gray-400">Delivery</span>
-                        <span className="font-bold text-emerald-400 uppercase tracking-wider">Free</span>
+                        <span className="font-bold text-emerald-400 uppercase tracking-wider">
+                          {selectedOrder.deliveryType === 'Pickup' ? 'Self-Pickup' : 'Free'}
+                        </span>
                       </div>
                       <div className="pt-4 border-t border-gray-800 flex justify-between items-end">
                         <div>
@@ -577,6 +619,54 @@ export default function AdminOrders() {
           </motion.div>
         )}
       </div>
+
+      {/* Confirmation Modal */}
+      <AnimatePresence>
+        {confirmModal.show && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white rounded-[2.5rem] p-8 max-w-md w-full shadow-2xl border border-gray-100"
+            >
+              <div className="w-16 h-16 bg-orange-100 rounded-2xl flex items-center justify-center mb-6 mx-auto">
+                <AlertCircle className="w-8 h-8 text-orange-600" />
+              </div>
+              
+              <h3 className="text-2xl font-black text-gray-900 text-center mb-2 tracking-tight">Confirm Update</h3>
+              <p className="text-gray-500 text-center mb-8 leading-relaxed">
+                Are you sure you want to update the {confirmModal.type} to <span className="font-bold text-gray-900">"{confirmModal.newStatus}"</span>?
+                {confirmModal.newStatus === 'Cancelled' && (
+                  <span className="block mt-2 text-rose-600 font-bold">This will return the reserved stock to inventory.</span>
+                )}
+              </p>
+
+              <div className="grid grid-cols-2 gap-4">
+                <button
+                  onClick={() => setConfirmModal(prev => ({ ...prev, show: false }))}
+                  className="px-6 py-4 rounded-2xl font-bold text-gray-500 hover:bg-gray-50 transition-all border border-gray-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  disabled={isUpdating}
+                  onClick={() => {
+                    if (confirmModal.type === 'status') {
+                      handleUpdateStatus(confirmModal.orderId, confirmModal.newStatus as OrderStatus);
+                    } else {
+                      handleUpdatePayment(confirmModal.orderId, confirmModal.newStatus as PaymentStatus);
+                    }
+                  }}
+                  className="px-6 py-4 rounded-2xl font-black text-white bg-orange-600 hover:bg-orange-700 transition-all shadow-lg shadow-orange-900/20 disabled:opacity-50"
+                >
+                  {isUpdating ? 'Updating...' : 'Confirm'}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

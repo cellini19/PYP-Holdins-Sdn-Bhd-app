@@ -12,7 +12,8 @@ import {
   CheckCircle2, 
   Truck, 
   AlertCircle,
-  Package
+  Package,
+  Store
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -116,7 +117,7 @@ export default function MyOrders() {
                     </div>
                     <div>
                       <div className="flex items-center space-x-3 mb-1">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Order #{order.id.slice(-6).toUpperCase()}</span>
+                        <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">Order #{(order.id || '').slice(-6).toUpperCase()}</span>
                         <span className={cn(
                           "px-2 py-0.5 rounded-full text-[8px] font-black uppercase tracking-widest",
                           getStatusColor(order.status)
@@ -150,12 +151,21 @@ export default function MyOrders() {
               </div>
               <div className="px-8 py-4 bg-gray-50/50 border-t border-gray-50 flex items-center justify-between">
                 <div className="flex items-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">
-                  <Truck className="w-3 h-3 mr-2" />
-                  Free Shipping Included
+                  {order.deliveryType === 'Pickup' ? (
+                    <>
+                      <Store className="w-3 h-3 mr-2 text-orange-600" />
+                      Self-Pickup at Factory
+                    </>
+                  ) : (
+                    <>
+                      <Truck className="w-3 h-3 mr-2 text-orange-600" />
+                      Free Shipping Included
+                    </>
+                  )}
                 </div>
                 <div className="flex items-center text-[10px] font-bold text-gray-400 uppercase tracking-widest">
                   <Clock className="w-3 h-3 mr-2" />
-                  Est. Delivery: {formatDate(order.deliveryDate)}
+                  {order.deliveryType === 'Pickup' ? 'Est. Pickup:' : 'Est. Delivery:'} {formatDate(order.deliveryDate)}
                 </div>
               </div>
             </motion.div>

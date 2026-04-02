@@ -18,16 +18,20 @@ import {
   AlertTriangle,
   Navigation,
   ShieldCheck,
-  MessageCircle
+  MessageCircle,
+  Store,
+  ExternalLink
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { DeliveryType } from '../../types';
 
 export default function OrderBricks() {
   const { user, profile } = useAuth();
-  const { pricingSettings, productSettings, bankSettings, loading: settingsLoading } = useSettings();
+  const { companyInfo, pricingSettings, productSettings, bankSettings, loading: settingsLoading } = useSettings();
   const navigate = useNavigate();
   
   const [palletQty, setPalletQty] = useState(1);
+  const [deliveryType, setDeliveryType] = useState<DeliveryType>('Delivery');
   const [deliveryDate, setDeliveryDate] = useState(new Date().toISOString().split('T')[0]);
   const [address, setAddress] = useState(profile?.address || '');
   const [notes, setNotes] = useState('');
@@ -37,15 +41,16 @@ export default function OrderBricks() {
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedTier = pricingSettings.tiers.find(t => t.pallets === palletQty) || pricingSettings.tiers[0];
+  const tiers = deliveryType === 'Delivery' ? pricingSettings.deliveryTiers : pricingSettings.pickupTiers;
+  const selectedTier = tiers.find(t => t.pallets === palletQty) || tiers[0];
   const totalPieces = selectedTier.pieces;
   const totalAmount = selectedTier.price;
 
   useEffect(() => {
-    if (pricingSettings.tiers.length > 0 && !pricingSettings.tiers.find(t => t.pallets === palletQty)) {
-      setPalletQty(pricingSettings.tiers[0].pallets);
+    if (tiers.length > 0 && !tiers.find(t => t.pallets === palletQty)) {
+      setPalletQty(tiers[0].pallets);
     }
-  }, [pricingSettings, palletQty]);
+  }, [pricingSettings, palletQty, deliveryType]);
 
   useEffect(() => {
     if (profile?.address) setAddress(profile.address);
@@ -96,8 +101,9 @@ export default function OrderBricks() {
         palletQty,
         pieces: totalPieces,
         totalAmount,
-        deliveryAddress: address,
-        deliveryLocation: location,
+        deliveryType,
+        deliveryAddress: deliveryType === 'Pickup' ? companyInfo.factoryLocation?.address || '' : address,
+        deliveryLocation: deliveryType === 'Pickup' ? { lat: companyInfo.factoryLocation?.lat || 0, lng: companyInfo.factoryLocation?.lng || 0 } : location,
         deliveryDate,
         notes,
         status: 'Order Received',
@@ -220,9 +226,41 @@ export default function OrderBricks() {
               </div>
 
               <div className="space-y-4">
+                <label className="block text-xs font-black uppercase tracking-widest text-gray-400">Delivery Method</label>
+                <div className="grid grid-cols-2 gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType('Delivery')}
+                    className={cn(
+                      "flex items-center justify-center space-x-3 py-4 rounded-2xl border-2 font-bold transition-all text-sm",
+                      deliveryType === 'Delivery' 
+                        ? "border-orange-600 bg-orange-50 text-orange-600" 
+                        : "border-gray-50 bg-gray-50 text-gray-500 hover:border-gray-200"
+                    )}
+                  >
+                    <Truck className="w-5 h-5" />
+                    <span>Delivery</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeliveryType('Pickup')}
+                    className={cn(
+                      "flex items-center justify-center space-x-3 py-4 rounded-2xl border-2 font-bold transition-all text-sm",
+                      deliveryType === 'Pickup' 
+                        ? "border-orange-600 bg-orange-50 text-orange-600" 
+                        : "border-gray-50 bg-gray-50 text-gray-500 hover:border-gray-200"
+                    )}
+                  >
+                    <Store className="w-5 h-5" />
+                    <span>Self-Pickup</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
                 <label className="block text-xs font-black uppercase tracking-widest text-gray-400">Select Quantity (Pallets)</label>
                 <div className="grid grid-cols-5 gap-2">
-                  {pricingSettings.tiers.map((tier) => (
+                  {tiers.map((tier) => (
                     <button
                       key={tier.pallets}
                       type="button"
@@ -248,36 +286,74 @@ export default function OrderBricks() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             <div className="space-y-6">
               <h3 className="text-xl font-bold text-gray-900 flex items-center">
-                <Truck className="w-5 h-5 mr-2 text-orange-600" />
-                Delivery Details
+                {deliveryType === 'Delivery' ? (
+                  <>
+                    <Truck className="w-5 h-5 mr-2 text-orange-600" />
+                    Delivery Details
+                  </>
+                ) : (
+                  <>
+                    <Store className="w-5 h-5 mr-2 text-orange-600" />
+                    Pickup Details
+                  </>
+                )}
               </h3>
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Shipping Address</label>
-                  <textarea
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    className="block w-full px-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-orange-500 transition-all text-sm"
-                    rows={3}
-                    placeholder="Enter full delivery address in Brunei..."
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <div className="flex-grow bg-gray-50 px-5 py-4 rounded-2xl text-xs text-gray-500 flex items-center border border-transparent">
-                    <MapPin className="w-4 h-4 mr-2 text-orange-600" />
-                    {location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'GPS Location Optional'}
+                {deliveryType === 'Delivery' ? (
+                  <>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Shipping Address</label>
+                      <textarea
+                        required
+                        value={address}
+                        onChange={(e) => setAddress(e.target.value)}
+                        className="block w-full px-5 py-4 bg-gray-50 border-none rounded-2xl focus:ring-2 focus:ring-orange-500 transition-all text-sm"
+                        rows={3}
+                        placeholder="Enter full delivery address in Brunei..."
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="flex-grow bg-gray-50 px-5 py-4 rounded-2xl text-xs text-gray-500 flex items-center border border-transparent">
+                        <MapPin className="w-4 h-4 mr-2 text-orange-600" />
+                        {location ? `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}` : 'GPS Location Optional'}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleGetLocation}
+                        className="bg-gray-900 text-white px-6 rounded-2xl hover:bg-orange-600 transition-all"
+                      >
+                        <Navigation className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div className="bg-orange-50 p-6 rounded-3xl border border-orange-100 space-y-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm flex-shrink-0">
+                        <MapPin className="w-5 h-5 text-orange-600" />
+                      </div>
+                      <div>
+                        <p className="text-[10px] font-black text-orange-800 uppercase tracking-widest mb-1">Pickup Address</p>
+                        <p className="text-sm font-bold text-gray-900 leading-relaxed">
+                          {companyInfo.factoryLocation?.address}
+                        </p>
+                      </div>
+                    </div>
+                    <a 
+                      href={`https://www.google.com/maps/search/?api=1&query=${companyInfo.factoryLocation?.lat},${companyInfo.factoryLocation?.lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center space-x-2 w-full bg-white text-gray-900 py-3 rounded-xl font-bold text-xs border border-orange-200 hover:bg-orange-600 hover:text-white hover:border-orange-600 transition-all"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      <span>View on Google Maps</span>
+                    </a>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleGetLocation}
-                    className="bg-gray-900 text-white px-6 rounded-2xl hover:bg-orange-600 transition-all"
-                  >
-                    <Navigation className="w-4 h-4" />
-                  </button>
-                </div>
+                )}
                 <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Delivery Date</label>
+                  <label className="block text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">
+                    {deliveryType === 'Delivery' ? 'Delivery Date' : 'Pickup Date'}
+                  </label>
                   <input
                     type="date"
                     required

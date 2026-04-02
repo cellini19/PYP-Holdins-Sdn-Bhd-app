@@ -217,7 +217,7 @@ export default function DriverDashboard() {
                     </div>
                     <div>
                       <div className="flex items-center gap-3 mb-1">
-                        <h4 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Order #{order.id.slice(-6).toUpperCase()}</h4>
+                        <h4 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Order #{(order.id || '').slice(-6).toUpperCase()}</h4>
                         <span className={cn(
                           "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest",
                           order.status === 'On Delivery' ? "bg-blue-50 text-blue-600" : "bg-orange-50 text-orange-600"
@@ -314,7 +314,7 @@ export default function DriverDashboard() {
             <div className="p-10 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
               <div>
                 <h3 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Proof of <span className="text-orange-600">Delivery</span></h3>
-                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Order #{selectedOrder.id.slice(-6).toUpperCase()}</p>
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Order #{(selectedOrder.id || '').slice(-6).toUpperCase()}</p>
               </div>
               <button 
                 onClick={() => setShowProofModal(false)} 

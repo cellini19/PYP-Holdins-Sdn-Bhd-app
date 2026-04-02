@@ -9,8 +9,8 @@ import { ShieldCheck, Mail, Lock, AlertCircle, ArrowRight, ChevronLeft, Loader2,
 import { motion, AnimatePresence } from 'framer-motion';
 
 export default function AdminLogin() {
-  const [username, setUsername] = useState('adminpyp00');
-  const [password, setPassword] = useState('Cell123');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -179,7 +179,7 @@ export default function AdminLogin() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="block w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all placeholder:text-gray-300"
-                  placeholder="adminpyp00"
+                  placeholder=""
                 />
               </div>
             </motion.div>
@@ -201,7 +201,7 @@ export default function AdminLogin() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="block w-full pl-12 pr-4 py-4 bg-gray-50 border border-gray-200 rounded-2xl font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all placeholder:text-gray-300"
-                  placeholder="••••••••"
+                  placeholder=""
                 />
               </div>
             </motion.div>

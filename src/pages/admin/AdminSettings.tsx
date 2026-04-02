@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { COMPANY_INFO, PRICING_TABLE } from '../../constants';
+import { COMPANY_INFO, PRICING_TABLE, PICKUP_PRICING_TABLE } from '../../constants';
 import { db } from '../../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { LandingPageContent, CompanyInfo, PricingSettings, PricingTier, SecuritySettings, ProductSettings, BankSettings, BankAccount } from '../../types';
@@ -78,7 +78,16 @@ export default function AdminSettings() {
         const docRef = doc(db, 'settings', 'pricing');
         const docSnap = await getDoc(docRef);
         if (docSnap.exists()) {
-          setPricingSettings(docSnap.data() as PricingSettings);
+          const data = docSnap.data();
+          setPricingSettings({
+            deliveryTiers: data.deliveryTiers || data.tiers || PRICING_TABLE,
+            pickupTiers: data.pickupTiers || PICKUP_PRICING_TABLE
+          });
+        } else {
+          setPricingSettings({
+            deliveryTiers: PRICING_TABLE,
+            pickupTiers: PICKUP_PRICING_TABLE
+          });
         }
       } catch (error) {
         handleFirestoreError(error, OperationType.GET, 'settings/pricing');
@@ -197,26 +206,43 @@ export default function AdminSettings() {
     setCompanyInfo({ ...companyInfo, [field]: value });
   };
 
-  const updatePricingTier = (index: number, field: keyof PricingTier, value: number) => {
+  const updatePricingTier = (type: 'delivery' | 'pickup', index: number, field: keyof PricingTier, value: number) => {
     if (!pricingSettings) return;
-    const newTiers = [...pricingSettings.tiers];
+    const tiersKey = type === 'delivery' ? 'deliveryTiers' : 'pickupTiers';
+    const currentTiers = pricingSettings[tiersKey] || [];
+    const newTiers = [...currentTiers];
     newTiers[index] = { ...newTiers[index], [field]: value };
-    setPricingSettings({ ...pricingSettings, tiers: newTiers });
+    setPricingSettings({ ...pricingSettings, [tiersKey]: newTiers });
   };
 
-  const addPricingTier = () => {
+  const addPricingTier = (type: 'delivery' | 'pickup') => {
     if (!pricingSettings) return;
-    const lastTier = pricingSettings.tiers[pricingSettings.tiers.length - 1];
+    const tiersKey = type === 'delivery' ? 'deliveryTiers' : 'pickupTiers';
+    const currentTiers = pricingSettings[tiersKey] || [];
+    const lastTier = currentTiers[currentTiers.length - 1];
     setPricingSettings({
       ...pricingSettings,
-      tiers: [...pricingSettings.tiers, { pallets: (lastTier?.pallets || 0) + 1, pieces: (lastTier?.pieces || 0) + 673, price: (lastTier?.price || 0) + 100 }]
+      [tiersKey]: [...currentTiers, { pallets: (lastTier?.pallets || 0) + 1, pieces: (lastTier?.pieces || 0) + 673, price: (lastTier?.price || 0) + 100 }]
     });
   };
 
-  const removePricingTier = (index: number) => {
+  const removePricingTier = (type: 'delivery' | 'pickup', index: number) => {
     if (!pricingSettings) return;
-    const newTiers = pricingSettings.tiers.filter((_, i) => i !== index);
-    setPricingSettings({ ...pricingSettings, tiers: newTiers });
+    const tiersKey = type === 'delivery' ? 'deliveryTiers' : 'pickupTiers';
+    const currentTiers = pricingSettings[tiersKey] || [];
+    const newTiers = currentTiers.filter((_, i) => i !== index);
+    setPricingSettings({ ...pricingSettings, [tiersKey]: newTiers });
+  };
+
+  const updateFactoryLocation = (field: 'lat' | 'lng' | 'address', value: string | number) => {
+    if (!companyInfo) return;
+    setCompanyInfo({
+      ...companyInfo,
+      factoryLocation: {
+        ...(companyInfo.factoryLocation || { lat: 4.6700, lng: 114.4700, address: '' }),
+        [field]: value
+      }
+    });
   };
 
   const updateSecurityField = (field: keyof SecuritySettings, value: any) => {
@@ -370,9 +396,44 @@ export default function AdminSettings() {
                       <textarea 
                         value={companyInfo.address}
                         onChange={(e) => updateCompanyField('address', e.target.value)}
-                        rows={4}
+                        rows={3}
                         className="w-full bg-gray-50 border-none rounded-3xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all resize-none"
                       />
+                    </div>
+
+                    <div className="sm:col-span-2 pt-8 border-t border-gray-100">
+                      <h3 className="text-lg font-black text-gray-900 tracking-tight uppercase mb-6">Factory <span className="text-orange-600">Location</span></h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                        <div className="space-y-3">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Latitude</label>
+                          <input 
+                            type="number" 
+                            step="0.0001"
+                            value={companyInfo.factoryLocation?.lat || 0}
+                            onChange={(e) => updateFactoryLocation('lat', parseFloat(e.target.value))}
+                            className="w-full bg-gray-50 border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                          />
+                        </div>
+                        <div className="space-y-3">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Longitude</label>
+                          <input 
+                            type="number" 
+                            step="0.0001"
+                            value={companyInfo.factoryLocation?.lng || 0}
+                            onChange={(e) => updateFactoryLocation('lng', parseFloat(e.target.value))}
+                            className="w-full bg-gray-50 border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                          />
+                        </div>
+                        <div className="sm:col-span-2 space-y-3">
+                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Factory Pickup Address</label>
+                          <textarea 
+                            value={companyInfo.factoryLocation?.address || ''}
+                            onChange={(e) => updateFactoryLocation('address', e.target.value)}
+                            rows={3}
+                            className="w-full bg-gray-50 border-none rounded-3xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all resize-none"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -522,63 +583,127 @@ export default function AdminSettings() {
               )}
 
               {activeTab === 'Pricing' && pricingSettings && (
-                <div className="space-y-12">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h2 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Pricing <span className="text-orange-600">Management</span></h2>
-                      <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Bulk order discount tiers</p>
+                <div className="space-y-16">
+                  {/* Delivery Pricing */}
+                  <div className="space-y-10">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Delivery <span className="text-orange-600">Pricing</span></h2>
+                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Standard delivery discount tiers</p>
+                      </div>
+                      <button 
+                        onClick={() => addPricingTier('delivery')}
+                        className="flex items-center space-x-2 px-6 py-3 bg-orange-50 text-orange-600 font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-orange-600 hover:text-white transition-all group"
+                      >
+                        <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />
+                        <span>Add Tier</span>
+                      </button>
                     </div>
-                    <button 
-                      onClick={addPricingTier}
-                      className="flex items-center space-x-2 px-6 py-3 bg-orange-50 text-orange-600 font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-orange-600 hover:text-white transition-all group"
-                    >
-                      <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />
-                      <span>Add Tier</span>
-                    </button>
-                  </div>
-                  
-                  <div className="space-y-6">
-                    {pricingSettings.tiers.map((tier, index) => (
-                      <div key={index} className="grid grid-cols-1 sm:grid-cols-4 gap-8 p-8 bg-gray-50 rounded-[2.5rem] border border-gray-100 relative group items-end">
-                        <button 
-                          onClick={() => removePricingTier(index)}
-                          className="absolute -top-3 -right-3 w-10 h-10 flex items-center justify-center bg-white text-gray-400 hover:text-red-500 rounded-xl shadow-lg border border-gray-100 opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
-                        
-                        <div className="space-y-3">
-                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pallets</label>
-                          <input 
-                            type="number" 
-                            value={tier.pallets}
-                            onChange={(e) => updatePricingTier(index, 'pallets', parseInt(e.target.value))}
-                            className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
-                          />
-                        </div>
-                        <div className="space-y-3">
-                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pieces</label>
-                          <input 
-                            type="number" 
-                            value={tier.pieces}
-                            onChange={(e) => updatePricingTier(index, 'pieces', parseInt(e.target.value))}
-                            className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
-                          />
-                        </div>
-                        <div className="space-y-3 sm:col-span-2">
-                          <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Price (BND)</label>
-                          <div className="relative">
-                            <span className="absolute left-6 top-1/2 -translate-y-1/2 text-orange-600 font-black text-sm">$</span>
+                    
+                    <div className="space-y-6">
+                      {(pricingSettings.deliveryTiers || []).map((tier, index) => (
+                        <div key={index} className="grid grid-cols-1 sm:grid-cols-4 gap-8 p-8 bg-gray-50 rounded-[2.5rem] border border-gray-100 relative group items-end">
+                          <button 
+                            onClick={() => removePricingTier('delivery', index)}
+                            className="absolute -top-3 -right-3 w-10 h-10 flex items-center justify-center bg-white text-gray-400 hover:text-red-500 rounded-xl shadow-lg border border-gray-100 opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                          
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pallets</label>
                             <input 
                               type="number" 
-                              value={tier.price}
-                              onChange={(e) => updatePricingTier(index, 'price', parseFloat(e.target.value))}
-                              className="w-full bg-white border-none rounded-2xl pl-10 pr-6 py-4 text-sm font-black text-orange-600 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                              value={tier.pallets}
+                              onChange={(e) => updatePricingTier('delivery', index, 'pallets', parseInt(e.target.value))}
+                              className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
                             />
                           </div>
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pieces</label>
+                            <input 
+                              type="number" 
+                              value={tier.pieces}
+                              onChange={(e) => updatePricingTier('delivery', index, 'pieces', parseInt(e.target.value))}
+                              className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                            />
+                          </div>
+                          <div className="space-y-3 sm:col-span-2">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Price (BND)</label>
+                            <div className="relative">
+                              <span className="absolute left-6 top-1/2 -translate-y-1/2 text-orange-600 font-black text-sm">$</span>
+                              <input 
+                                type="number" 
+                                value={tier.price}
+                                onChange={(e) => updatePricingTier('delivery', index, 'price', parseFloat(e.target.value))}
+                                className="w-full bg-white border-none rounded-2xl pl-10 pr-6 py-4 text-sm font-black text-orange-600 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                              />
+                            </div>
+                          </div>
                         </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Pickup Pricing */}
+                  <div className="space-y-10">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h2 className="text-2xl font-black text-gray-900 tracking-tight uppercase">Pickup <span className="text-orange-600">Pricing</span></h2>
+                        <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mt-1">Factory self-pickup discount tiers</p>
                       </div>
-                    ))}
+                      <button 
+                        onClick={() => addPricingTier('pickup')}
+                        className="flex items-center space-x-2 px-6 py-3 bg-orange-50 text-orange-600 font-black text-[10px] uppercase tracking-widest rounded-2xl hover:bg-orange-600 hover:text-white transition-all group"
+                      >
+                        <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform" />
+                        <span>Add Tier</span>
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-6">
+                      {(pricingSettings.pickupTiers || []).map((tier, index) => (
+                        <div key={index} className="grid grid-cols-1 sm:grid-cols-4 gap-8 p-8 bg-gray-50 rounded-[2.5rem] border border-gray-100 relative group items-end">
+                          <button 
+                            onClick={() => removePricingTier('pickup', index)}
+                            className="absolute -top-3 -right-3 w-10 h-10 flex items-center justify-center bg-white text-gray-400 hover:text-red-500 rounded-xl shadow-lg border border-gray-100 opacity-0 group-hover:opacity-100 transition-all hover:scale-110 z-10"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                          
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pallets</label>
+                            <input 
+                              type="number" 
+                              value={tier.pallets}
+                              onChange={(e) => updatePricingTier('pickup', index, 'pallets', parseInt(e.target.value))}
+                              className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                            />
+                          </div>
+                          <div className="space-y-3">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Pieces</label>
+                            <input 
+                              type="number" 
+                              value={tier.pieces}
+                              onChange={(e) => updatePricingTier('pickup', index, 'pieces', parseInt(e.target.value))}
+                              className="w-full bg-white border-none rounded-2xl px-6 py-4 text-sm font-black text-gray-900 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                            />
+                          </div>
+                          <div className="space-y-3 sm:col-span-2">
+                            <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Price (BND)</label>
+                            <div className="relative">
+                              <span className="absolute left-6 top-1/2 -translate-y-1/2 text-orange-600 font-black text-sm">$</span>
+                              <input 
+                                type="number" 
+                                value={tier.price}
+                                onChange={(e) => updatePricingTier('pickup', index, 'price', parseFloat(e.target.value))}
+                                className="w-full bg-white border-none rounded-2xl pl-10 pr-6 py-4 text-sm font-black text-orange-600 tracking-tight focus:ring-2 focus:ring-orange-500 outline-none transition-all"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

@@ -3,7 +3,7 @@ import { db } from '../firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { OperationType, handleFirestoreError } from '../lib/utils';
 import { CompanyInfo, PricingSettings, LandingPageContent, ProductSettings, BankSettings } from '../types';
-import { COMPANY_INFO, PRICING_TABLE, BUNDLE_IMAGE_URL } from '../constants';
+import { COMPANY_INFO, PRICING_TABLE, PICKUP_PRICING_TABLE, BUNDLE_IMAGE_URL } from '../constants';
 
 interface SettingsContextType {
   companyInfo: CompanyInfo;
@@ -17,16 +17,10 @@ interface SettingsContextType {
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined);
 
 export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [companyInfo, setCompanyInfo] = useState<CompanyInfo>({
-    name: COMPANY_INFO.name,
-    address: COMPANY_INFO.address,
-    factoryOffice: COMPANY_INFO.factoryOffice,
-    contactPerson: COMPANY_INFO.contactPerson,
-    contactPhone: COMPANY_INFO.contactPhone,
-    whatsapp: COMPANY_INFO.whatsapp
-  });
+  const [companyInfo, setCompanyInfo] = useState<CompanyInfo>(COMPANY_INFO);
   const [pricingSettings, setPricingSettings] = useState<PricingSettings>({
-    tiers: PRICING_TABLE
+    deliveryTiers: PRICING_TABLE,
+    pickupTiers: PICKUP_PRICING_TABLE
   });
   const [landingPageContent, setLandingPageContent] = useState<LandingPageContent | null>(null);
   const [productSettings, setProductSettings] = useState<ProductSettings>({
@@ -49,7 +43,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     const unsubPricing = onSnapshot(doc(db, 'settings', 'pricing'), (doc) => {
       if (doc.exists()) {
-        setPricingSettings(doc.data() as PricingSettings);
+        const data = doc.data();
+        setPricingSettings({
+          deliveryTiers: data.deliveryTiers || PRICING_TABLE,
+          pickupTiers: data.pickupTiers || PICKUP_PRICING_TABLE
+        });
       }
     }, (error) => {
       handleFirestoreError(error, OperationType.GET, 'settings/pricing');
